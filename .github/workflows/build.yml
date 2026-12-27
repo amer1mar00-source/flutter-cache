@@ -1,17 +1,23 @@
-name: Pack Flutter Pub Cache
+name: Pack Complete Flutter Cache
 on: [workflow_dispatch]
 
 jobs:
   pack:
     runs-on: windows-latest
+    env:
+      PUB_CACHE: D:\full_pub_cache
     steps:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.0'
-      - run: flutter doctor
-      - name: Zip Pub Cache
-        run: Compress-Archive -Path "$env:LOCALAPPDATA\Pub\Cache" -DestinationPath "pub-cache.zip"
+      - name: Download ALL flutter_tools packages
+        run: |
+          $flutterRoot = Split-Path (Split-Path (Get-Command flutter).Source)
+          cd "$flutterRoot\packages\flutter_tools"
+          dart pub get
+      - name: Zip Complete Cache
+        run: Compress-Archive -Path "D:\full_pub_cache\*" -DestinationPath "complete-cache.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: pub-cache-zip
-          path: pub-cache.zip
+          name: complete-cache-zip
+          path: complete-cache.zip

@@ -1,23 +1,44 @@
-name: Pack Complete Flutter Cache
-on: [workflow_dispatch]
+name: Pack Offline Bundle
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   pack:
-    runs-on: windows-latest
-    env:
-      PUB_CACHE: D:\full_pub_cache
+    runs-on: ubuntu-latest
     steps:
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
-          flutter-version: '3.50.0'
-      - name: Download ALL flutter_tools packages
+          java-version: '17'
+          distribution: 'temurin'
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install
+      - name: Add Android platform
+        run: npx cap add android
+      - name: Sync Capacitor
+        run: npx cap sync android
+      - name: Build APK to download gradle cache
         run: |
-          $flutterRoot = Split-Path (Split-Path (Get-Command flutter).Source)
-          cd "$flutterRoot\packages\flutter_tools"
-          dart pub get
-      - name: Zip Complete Cache
-        run: Compress-Archive -Path "D:\full_pub_cache\*" -DestinationPath "complete-cache.zip"
-      - uses: actions/upload-artifact@v4
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Zip Offline Files
+        run: |
+          mkdir -p offline_pack
+          cp -r node_modules offline_pack/
+          cp -r android offline_pack/
+          cp -r ~/.gradle/caches offline_pack/gradle_caches
+          zip -r offline_bundle.zip offline_pack
+      - name: Upload Offline Bundle
+        uses: actions/upload-artifact@v4
         with:
-          name: complete-cache-zip
-          path: complete-cache.zip
+          name: offline_bundle
+          path: offline_bundle.zip
